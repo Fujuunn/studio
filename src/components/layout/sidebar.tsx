@@ -31,7 +31,7 @@ export default function AppSidebar() {
             <h1 className="text-xl font-bold font-headline group-data-[collapsible=icon]:hidden">TaskFlow</h1>
         </Link>
       </SidebarHeader>
-      <SidebarContent asChild>
+      <SidebarContent>
         <ScrollArea>
         <SidebarGroup>
             <SidebarMenu>
