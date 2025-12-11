@@ -1,0 +1,356 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the TaskFlow Collab application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity."
+        },
+        "googleId": {
+          "type": "string",
+          "description": "The user's Google ID for authentication purposes."
+        },
+        "email": {
+          "type": "string",
+          "description": "The user's email address.",
+          "format": "email"
+        },
+        "name": {
+          "type": "string",
+          "description": "The user's display name."
+        },
+        "profilePicture": {
+          "type": "string",
+          "description": "URL to the user's profile picture.",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "id",
+        "googleId",
+        "email",
+        "name"
+      ]
+    },
+    "Project": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Project",
+      "type": "object",
+      "description": "Represents a project within the task management system.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Project entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the project."
+        },
+        "description": {
+          "type": "string",
+          "description": "A description of the project."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Project).  The ID of the user who owns the project."
+        },
+        "createdDate": {
+          "type": "string",
+          "description": "The date the project was created.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "userId"
+      ]
+    },
+    "Task": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Task",
+      "type": "object",
+      "description": "Represents a task within a project.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Task entity."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Reference to Project. (Relationship: Project 1:N Task). The ID of the project the task belongs to."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the task."
+        },
+        "description": {
+          "type": "string",
+          "description": "A description of the task."
+        },
+        "priority": {
+          "type": "string",
+          "description": "The priority of the task (e.g., High, Medium, Low)."
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "The due date of the task.",
+          "format": "date-time"
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Indicates whether the task is completed."
+        },
+        "tagIds": {
+          "type": "array",
+          "description": "References to Tags. (Relationship: Tag N:N Task)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "assignedUserId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Task). The ID of the user assigned to the task."
+        },
+        "fileAttachmentIds": {
+          "type": "array",
+          "description": "References to FileAttachment. (Relationship: FileAttachment 1:N Task)",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "name",
+        "completed"
+      ]
+    },
+    "Tag": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Tag",
+      "type": "object",
+      "description": "Represents a tag for categorizing tasks.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Tag entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the tag."
+        },
+        "color": {
+          "type": "string",
+          "description": "The color associated with the tag."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Tag). The ID of the user who created the tag."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "userId"
+      ]
+    },
+    "ProjectUser": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ProjectUser",
+      "type": "object",
+      "description": "Represents the association between users and projects for collaboration.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the ProjectUser entity."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Reference to Project. (Relationship: Project 1:N ProjectUser). The ID of the project."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N ProjectUser). The ID of the user."
+        },
+        "role": {
+          "type": "string",
+          "description": "The role of the user in the project (e.g., Admin, Member, Viewer)."
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "userId",
+        "role"
+      ]
+    },
+    "FileAttachment": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "FileAttachment",
+      "type": "object",
+      "description": "Represents a file or image attached to a task.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the FileAttachment entity."
+        },
+        "filename": {
+          "type": "string",
+          "description": "The name of the file."
+        },
+        "url": {
+          "type": "string",
+          "description": "The URL where the file is stored.",
+          "format": "uri"
+        },
+        "mimeType": {
+          "type": "string",
+          "description": "The MIME type of the file."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N FileAttachment). The ID of the user who owns the file."
+        }
+      },
+      "required": [
+        "id",
+        "filename",
+        "url",
+        "mimeType"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profile information. Path-based ownership.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/projects/{projectId}",
+        "definition": {
+          "entityName": "Project",
+          "schema": {
+            "$ref": "#/backend/entities/Project"
+          },
+          "description": "Stores project information owned by a specific user. Path-based ownership.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            },
+            {
+              "name": "projectId",
+              "description": "The unique identifier of the project."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/projects/{projectId}/tasks/{taskId}",
+        "definition": {
+          "entityName": "Task",
+          "schema": {
+            "$ref": "#/backend/entities/Task"
+          },
+          "description": "Stores task information for a specific project. Includes denormalized 'members' map for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            },
+            {
+              "name": "projectId",
+              "description": "The unique identifier of the project."
+            },
+            {
+              "name": "taskId",
+              "description": "The unique identifier of the task."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/tags/{tagId}",
+        "definition": {
+          "entityName": "Tag",
+          "schema": {
+            "$ref": "#/backend/entities/Tag"
+          },
+          "description": "Stores tag information created by a specific user. Path-based ownership.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            },
+            {
+              "name": "tagId",
+              "description": "The unique identifier of the tag."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/projectUsers/{projectUserId}",
+        "definition": {
+          "entityName": "ProjectUser",
+          "schema": {
+            "$ref": "#/backend/entities/ProjectUser"
+          },
+          "description": "Stores the association between users and projects for collaboration. Enables role-based access control.",
+          "params": [
+            {
+              "name": "projectUserId",
+              "description": "The unique identifier of the ProjectUser entry."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/fileAttachments/{fileAttachmentId}",
+        "definition": {
+          "entityName": "FileAttachment",
+          "schema": {
+            "$ref": "#/backend/entities/FileAttachment"
+          },
+          "description": "Stores file attachment information owned by a specific user. Path-based ownership.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            },
+            {
+              "name": "fileAttachmentId",
+              "description": "The unique identifier of the file attachment."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to support a collaborative task management system (TaskFlow Collab) with a focus on secure access, scalability, and real-time updates. The design prioritizes authorization independence and avoids hierarchical authorization dependencies by denormalizing authorization data where necessary. Path-based ownership is used where possible for private data and membership maps are used for collaborative scenarios.  Structural segregation is used to ensure collections contain documents with homogeneous security needs.  All paths are explicitly defined using semantic naming conventions to enhance clarity and maintainability.\n\n**Authorization Independence:**\n\n*   **ProjectUser Collection:**  The `ProjectUser` collection stores the roles of users in projects. Security rules can directly evaluate `request.auth.uid` against the `userId` field in the `ProjectUser` documents to grant or deny access to associated projects. This eliminates the need for `get()` calls to parent project documents to determine authorization.\n\n*   **Task Collection:** Tasks include a `projectId` field, enabling direct association with a project.  To achieve authorization independence for tasks within collaborative projects, authorization data about project membership is denormalized into the `Task` document. This is achieved through the use of a `members` field in the task document (not explicitly defined in the schema but IMPLIED in the explanation below) which mirrors the `ProjectUser` data. Security rules can check for the presence of `request.auth.uid` in the `members` map, avoiding `get()` calls to the parent `Project` or `ProjectUser` collections.\n\n*   **Tag and FileAttachment Collections:** Tags and FileAttachments are owned by users. This simplifies authorization rules as access control can be directly based on the `userId` field.\n\n**QAPs (Rules are not Filters):**\n\n*   **ProjectUser Collection:**  Storing user roles in a dedicated collection enables secure `list` operations. Security rules can verify that the requested user ID matches the `userId` field in the `ProjectUser` documents, ensuring that users can only list their own project memberships.\n\n*   **Structural Segregation:** Tasks are segregated by project, meaning a user with access to a project will be able to list the tasks of that project without needing to filter out other projects' tasks.  Similarly, tags and file attachments are segregated by user. Tasks have a `members` field that enables filtering by membership directly in the query without relying on rules to filter the data after retrieval."
+  }
+}

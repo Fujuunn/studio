@@ -1,0 +1,165 @@
+/**
+ * Core Philosophy: This ruleset enforces a strict, user-centric security model. Data is primarily organized into user-specific
+ * subcollections, granting full control to the user who owns that data tree. For collaborative features, such as sharing a
+ * project, this model relies on denormalizing a 'members' map onto the shared Project document. Access to sub-collections
+ * like Tasks is then granted by checking membership on the parent Project.
+ *
+ * Data Structure: The primary data hierarchy is `/users/{userId}/{collection}/{documentId}`. This structure ensures that a user's
+ * private data (like tags and file attachments) is isolated and secured by default. A top-level `/projectUsers` collection
+ * exists to log memberships, but for performance and security, rules on project data do not depend on it; they depend on
+ * denormalized data on the Project document itself.
+ *
+ * Key Security Decisions:
+ * - Default Deny: All paths are closed by default. Access is only granted by explicit `allow` statements.
+ * - User Data Privacy: Users can only access their own user document and subcollections. Listing other users or their data is prohibited.
+ * - Collaboration via Denormalization: The `/users/{userId}/projects/{projectId}` path implies a single "owner". To enable
+ *   collaboration, project documents are expected to contain a `members` map (e.g., `{ 'uid-abc': 'editor' }`). Rules for nested
+ *   tasks will use `get()` on the parent project to verify the requesting user is in this map. This is more performant and secure
+ *   than cross-collection queries.
+ * - Limited Queries: Listing documents in the top-level `/projectUsers` collection is only allowed if the query is explicitly
+ *   filtered to the requesting user's ID, preventing data leakage.
+ *
+ * Denormalization for Authorization:
+ * To ensure fast and secure access checks, authorization data is denormalized.
+ * - Project Membership: A `members` map should be stored directly on each Project document. This allows a single `get()` call to
+ *   authorize access to a project and all its sub-collections (like tasks) without needing to query the separate `ProjectUser` collection.
+ * - Ownership Fields: Documents within user-specific subcollections (e.g., a Tag) must contain a `userId` field that matches the
+ *   `{userId}` from the path. This ensures relational integrity and validates ownership on creation and updates.
+ *
+ * Structural Segregation:
+ * - User-Private vs. Shared: User-private data (Tags, FileAttachments) is cleanly separated into user-specific subcollections.
+ *   Shared data (Projects, Tasks) is also nested under a primary owner's user path, with access expanded via the denormalized
+ *   `members` map on the Project document. This keeps the security logic for each collection type clear and distinct.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions for reusable logic
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Checks if the requesting user's UID matches the wildcard ID in the path.
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // For update/delete, checks ownership AND that the document exists.
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    // For creating the user's own root document.
+    function isSelf(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Checks if the user is the owner of the project associated with this resource.
+    function isProjectOwner(projectOwnerId) {
+        return isSignedIn() && request.auth.uid == projectOwnerId;
+    }
+
+    // Checks if the user is a member of a project by reading the parent project's 'members' map.
+    // NOTE: This assumes a 'members' map is denormalized onto the project document.
+    function isProjectMember(projectOwnerId, projectId) {
+      let projectRef = /databases/$(database)/documents/users/$(projectOwnerId)/projects/$(projectId);
+      let projectData = get(projectRef).data;
+      return isSignedIn() && request.auth.uid in projectData.members;
+    }
+
+    /**
+     * @description Controls access to a user's own profile document.
+     * @path /users/{userId}
+     * @allow (get) A signed-in user reads their own profile: `get /users/user123` (auth.uid: 'user123').
+     * @allow (create) A new user creates their own profile document: `create /users/user123` (auth.uid: 'user123').
+     * @deny (get) An anonymous user tries to read a profile: `get /users/user123` (auth: null).
+     * @deny (list) No user can list all other users: `list /users` (auth.uid: 'user123').
+     * @principle Restricts access to a user's own data tree and allows self-creation of a profile.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false; // Disallow listing all users for privacy
+      allow create: if isSelf(userId) && request.resource.data.id == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Controls access to a project document, which is owned by a specific user.
+     * @path /users/{userId}/projects/{projectId}
+     * @allow (create) A signed-in user creates a project for themselves: `create /users/user123/projects/proj-abc` (auth.uid: 'user123').
+     * @deny (get) A different user tries to read the project: `get /users/user123/projects/proj-abc` (auth.uid: 'user456').
+     * @deny (update) An owner tries to change the project's owner ID: `update /users/user123/projects/proj-abc` with `data.userId: 'user456'`.
+     * @principle Enforces strict document ownership based on the URL path.
+     */
+    match /users/{userId}/projects/{projectId} {
+      allow get, list: if isOwner(userId) || isProjectMember(userId, projectId);
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if (isExistingOwner(userId) || isProjectMember(userId, projectId)) && request.resource.data.userId == resource.data.userId;
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Controls access to tasks. Access is granted if the user owns the parent project OR is a member of it.
+     * @path /users/{userId}/projects/{projectId}/tasks/{taskId}
+     * @allow (get) A project member reads a task: `get /users/owner123/projects/proj-abc/tasks/task-xyz` (auth.uid: 'member456').
+     * @deny (get) A non-member tries to read a task: `get /users/owner123/projects/proj-abc/tasks/task-xyz` (auth.uid: 'outsider789').
+     * @deny (create) A user tries to create a task in a project they don't belong to.
+     * @principle Secures a subcollection by checking authorization data on the parent document, avoiding slow queries.
+     */
+    match /users/{userId}/projects/{projectId}/tasks/{taskId} {
+      allow get, list: if isProjectOwner(userId) || isProjectMember(userId, projectId);
+      allow create: if (isProjectOwner(userId) || isProjectMember(userId, projectId));
+      allow update: if (isProjectOwner(userId) || isProjectMember(userId, projectId));
+      allow delete: if (isProjectOwner(userId) || isProjectMember(userId, projectId));
+    }
+
+    /**
+     * @description Controls access to tags, which are private to the user who created them.
+     * @path /users/{userId}/tags/{tagId}
+     * @allow (get) A signed-in user reads their own tag: `get /users/user123/tags/tag-abc` (auth.uid: 'user123').
+     * @deny (get) Another user tries to read the tag: `get /users/user123/tags/tag-abc` (auth.uid: 'user456').
+     * @deny (create) A user tries to create a tag under another user's path.
+     * @principle Enforces strict document ownership for a user's private subcollection.
+     */
+    match /users/{userId}/tags/{tagId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Controls access to file attachments, which are private to the user who uploaded them.
+     * @path /users/{userId}/fileAttachments/{fileAttachmentId}
+     * @allow (create) A user uploads a file for themselves: `create /users/user123/fileAttachments/file-abc` (auth.uid: 'user123').
+     * @deny (delete) A different user tries to delete the file: `delete /users/user123/fileAttachments/file-abc` (auth.uid: 'user456').
+     * @principle Enforces strict document ownership for a user's private subcollection.
+     */
+    match /users/{userId}/fileAttachments/{fileAttachmentId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Controls access to the membership join collection. This collection links users to projects.
+     * @path /projectUsers/{projectUserId}
+     * @allow (get) A user reads their own membership record: `get /projectUsers/pu-abc` (where doc 'pu-abc' has `userId: 'user123'`, auth.uid: 'user123').
+     * @allow (list) A user queries for all of their memberships: `list /projectUsers where('userId', '==', 'user123')` (auth.uid: 'user123').
+     * @deny (list) A user tries to list all memberships in the system: `list /projectUsers`.
+     * @deny (create) A user tries to create a membership record for someone else.
+     * @principle Secures a top-level collection by tying access to data within the document itself and enforcing query constraints.
+     */
+    match /projectUsers/{projectUserId} {
+      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow list: if isSignedIn() && request.query.get('userId') == request.auth.uid;
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if false; // Role changes should be handled by a Cloud Function for security.
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+  }
+}
