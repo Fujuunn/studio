@@ -36,7 +36,7 @@ export default function AppSidebar() {
         <SidebarGroup>
             <SidebarMenu>
             <SidebarMenuItem>
-                <Link href="/dashboard" legacyBehavior passHref>
+                <Link href="/dashboard">
                 <SidebarMenuButton isActive={pathname.startsWith('/dashboard')} tooltip="Dashboard">
                     <Home />
                     <span>Dashboard</span>
@@ -44,7 +44,7 @@ export default function AppSidebar() {
                 </Link>
             </SidebarMenuItem>
             <SidebarMenuItem>
-                <Link href="/calendar" legacyBehavior passHref>
+                <Link href="/calendar">
                     <SidebarMenuButton isActive={pathname.startsWith('/calendar')} tooltip="Calendar">
                         <Calendar />
                         <span>Calendar</span>
@@ -62,7 +62,7 @@ export default function AppSidebar() {
                 <SidebarMenu>
                 {projects.map((project: Project) => (
                     <SidebarMenuItem key={project.id}>
-                        <Link href={`/projects/${project.id}`} legacyBehavior passHref>
+                        <Link href={`/projects/${project.id}`}>
                             <SidebarMenuButton variant="ghost" size="sm" isActive={pathname.includes(`/projects/${project.id}`)} tooltip={project.name}>
                                 <Folder style={{ color: project.color }} />
                                 <span>{project.name}</span>
