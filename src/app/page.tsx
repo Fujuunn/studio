@@ -1,7 +1,13 @@
+'use client';
+
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import Link from "next/link";
 import { Workflow } from "lucide-react";
+import { useAuth, useUser } from "@/firebase";
+import { GoogleAuthProvider, signInWithPopup } from "firebase/auth";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 
 const GoogleIcon = (props: React.SVGProps<SVGSVGElement>) => (
   <svg
@@ -18,6 +24,35 @@ const GoogleIcon = (props: React.SVGProps<SVGSVGElement>) => (
 );
 
 export default function LoginPage() {
+  const auth = useAuth();
+  const router = useRouter();
+  const { user, isUserLoading } = useUser();
+
+  useEffect(() => {
+    if (!isUserLoading && user) {
+      router.push('/dashboard');
+    }
+  }, [user, isUserLoading, router]);
+
+
+  const handleSignIn = async () => {
+    const provider = new GoogleAuthProvider();
+    try {
+      await signInWithPopup(auth, provider);
+      router.push('/dashboard');
+    } catch (error) {
+      console.error("Error signing in with Google: ", error);
+    }
+  };
+  
+  if (isUserLoading || user) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-background">
+        <p>Loading...</p>
+      </div>
+    );
+  }
+
   return (
     <div className="flex items-center justify-center min-h-screen bg-background">
       <Card className="w-full max-w-sm mx-4 shadow-2xl">
@@ -29,11 +64,9 @@ export default function LoginPage() {
           <CardDescription>The ultimate platform for collaborative success.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <Button asChild variant="default" className="w-full bg-primary hover:bg-primary/90">
-            <Link href="/dashboard">
+          <Button onClick={handleSignIn} variant="default" className="w-full bg-primary hover:bg-primary/90">
               <GoogleIcon className="w-5 h-5 mr-2" />
               Sign in with Google
-            </Link>
           </Button>
           <div className="text-center text-sm text-muted-foreground">
             <Link href="/dashboard" className="transition-colors hover:text-primary">
